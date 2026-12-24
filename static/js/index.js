@@ -23,8 +23,12 @@ const stillNeedsAName = () => !asked && !hasName() && !isReadOnlyPad();
 const askForName = () => {
   if (!stillNeedsAName()) return;
   asked = true;
-  if (!$('#users').hasClass('popup-show')) padeditbar.toggleDropDown('users');
-  $('#myusernameedit').trigger('focus');
+  // Core focuses the editor one tick after postAceInit on some versions, which
+  // would take the caret back out of the name field. Queue this after that.
+  window.setTimeout(() => {
+    if (!$('#users').hasClass('popup-show')) padeditbar.toggleDropDown('users');
+    $('#myusernameedit').trigger('focus');
+  }, 0);
 };
 
 // Core shows a one-time "Save your pad deletion token" dialog to the creator of
