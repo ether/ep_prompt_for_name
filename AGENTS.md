@@ -1,6 +1,6 @@
 # Agent Guide — ep_prompt_for_name
 
-Prompt an author for their name 5 seconds after they type.
+Ask users without a name for one when the pad opens (or, with `promptOnLoad` off, 5 seconds after they stop typing).
 
 ## Tech stack
 
@@ -53,6 +53,7 @@ pnpm --filter ep_etherpad-lite run test-ui
 
 ## Quick reference: hooks declared in `ep.json`
 
-* Client: `aceInitialized`
+* Client: `aceInitialized`, `postAceInit`
+* Server: `clientVars`
 
 When adding a hook, register it in both `ep.json` *and* the matching `exports.<hook> = ...` in the JS file.

@@ -3,7 +3,11 @@
     {
       "name": "prompt_for_name",
       "client_hooks": {
-        "aceInitialized": "ep_prompt_for_name/static/js/index"
+        "aceInitialized": "ep_prompt_for_name/static/js/index",
+        "postAceInit": "ep_prompt_for_name/static/js/index"
+      },
+      "hooks": {
+        "clientVars": "ep_prompt_for_name/index"
       }
     }
   ]
