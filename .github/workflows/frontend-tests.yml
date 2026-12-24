@@ -83,25 +83,61 @@ jobs:
         working-directory: ./etherpad-lite
         run: |
           node -e 'const fs=require("fs");const s=JSON.parse(fs.readFileSync("settings.json","utf8"));s.updates={...(s.updates||{}),tier:"off"};fs.writeFileSync("settings.json",JSON.stringify(s,null,2));'
+      # This workflow differs from the shared plugin template: this plugin
+      # opens the user list and focuses the name field on pad load by default
+      # (setting "ep_prompt_for_name": {"promptOnLoad": true}), which core's
+      # own frontend specs do not expect. So in the develop cells the core
+      # suite runs against a server started with promptOnLoad false, and the
+      # plugin's own specs run against a server with the default settings.
       - name: Run the frontend tests
         working-directory: ./etherpad-lite
         shell: bash
         run: |
-          pnpm run dev &
-          connected=false
-          can_connect() {
-            curl -sSfo /dev/null http://localhost:9001/ || return 1
-            connected=true
-          }
-          now() { date +%s; }
-          start=$(now)
-          while [ $(($(now) - $start)) -le 30 ] && ! can_connect; do
-            sleep 1
-          done
-          cd src
           pnpm exec playwright install chromium --with-deps
-          # On the core v2.7.3 cell run only this plugin's own specs. Core
-          # v2.7.3's specs predate fixes that let them coexist with plugins
-          # that change the pad layout (enter.spec, a11y_dialogs.spec), and
-          # the develop cells already run the full core suite with the plugin.
-          pnpm run test-ui --project=chromium ${{ matrix.core_ref && 'plugin_packages/ --pass-with-no-tests' || '' }}
+
+          now() { date +%s; }
+          start_server() {
+            pnpm run dev &
+            local start=$(now)
+            while [ $(($(now) - $start)) -le 120 ]; do
+              curl -sSfo /dev/null http://localhost:9001/ && return 0
+              sleep 1
+            done
+            echo "Server did not become reachable" >&2
+            return 1
+          }
+          stop_server() {
+            fuser -k 9001/tcp || kill $(lsof -t -i:9001) 2>/dev/null || true
+            local start=$(now)
+            while [ $(($(now) - $start)) -le 30 ] && lsof -t -i:9001 >/dev/null; do
+              sleep 1
+            done
+          }
+
+          if [ '${{ matrix.core_ref }}' = 'v2.7.3' ]; then
+            # On the core v2.7.3 cell run only this plugin's own specs. Core
+            # v2.7.3's specs predate fixes that let them coexist with plugins
+            # that change the pad layout (enter.spec, a11y_dialogs.spec), and
+            # the develop cells already run the full core suite with the plugin.
+            start_server
+            cd src
+            pnpm run test-ui --project=chromium plugin_packages/ --pass-with-no-tests
+          else
+            # Core specs: disable the prompt-on-load behaviour.
+            node -e 'const fs=require("fs");const s=JSON.parse(fs.readFileSync("settings.json","utf8"));s.ep_prompt_for_name={...(s.ep_prompt_for_name||{}),promptOnLoad:false};fs.writeFileSync("settings.json",JSON.stringify(s,null,2));'
+            start_server
+            cd src
+            rc=0
+            # The positional arg is a regex matched against the full test file
+            # path, so anchor on src/tests/ to exclude the plugin's own spec
+            # (which lives under .../static/tests/frontend-new/specs/).
+            pnpm run test-ui --project=chromium src/tests/frontend-new/specs/ || rc=1
+            cd ..
+            stop_server
+            # Plugin specs: restore the default settings (no ep_prompt_for_name block).
+            node -e 'const fs=require("fs");const s=JSON.parse(fs.readFileSync("settings.json","utf8"));delete s.ep_prompt_for_name;fs.writeFileSync("settings.json",JSON.stringify(s,null,2));'
+            start_server
+            cd src
+            pnpm run test-ui --project=chromium plugin_packages/ --pass-with-no-tests || rc=1
+            exit $rc
+          fi
