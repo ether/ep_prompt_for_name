@@ -50,7 +50,9 @@ const whenDeletionTokenDialogClosed = (callback) => {
 };
 
 exports.postAceInit = (hookName, context) => {
-  const config = (context.clientVars || {}).ep_prompt_for_name || {};
+  // Fall back to window.clientVars in case the hook is called without context.
+  const cv = context.clientVars || window.clientVars || {};
+  const config = cv.ep_prompt_for_name || {};
   // Defaults to true: settings.json may leave the block out entirely.
   if (config.promptOnLoad === false) return;
   whenDeletionTokenDialogClosed(askForName);
