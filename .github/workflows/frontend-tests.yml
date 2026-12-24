@@ -93,7 +93,9 @@ jobs:
         working-directory: ./etherpad-lite
         shell: bash
         run: |
-          pnpm exec playwright install chromium --with-deps
+          # Playwright is a dependency of the src workspace package, so run
+          # the install from src (the step's working directory is etherpad-lite).
+          (cd src && pnpm exec playwright install chromium --with-deps)
 
           now() { date +%s; }
           start_server() {
